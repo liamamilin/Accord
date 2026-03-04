@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+import sys
+import os
+
+# 添加项目目录到 Python 路径
+PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(PROJECT_DIR, 'src'))
+
+# 切换到项目目录
+os.chdir(PROJECT_DIR)
+
+# 强制重新加载
+for module_name in list(sys.modules.keys()):
+    if module_name.startswith('src') or module_name in ['cli', 'db', 'query', 'llm_parser']:
+        del sys.modules[module_name]
+
+# 导入并运行 CLI
+from cli import cli
+
+if __name__ == '__main__':
+    cli()

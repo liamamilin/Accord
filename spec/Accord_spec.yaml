@@ -1,0 +1,220 @@
+project:
+  name: Accord
+  goal: >
+    Build a CLI-based personal finance system that allows users to
+    record transactions and query financial data using natural language.
+    The system uses LLM to parse input and stores structured data in SQLite.
+
+constraints:
+  - local-first
+  - python >= 3.10
+  - sqlite as storage
+  - no GUI (CLI only)
+  - minimal dependencies
+  - modular architecture
+
+agent:
+  default: ollama
+
+# =========================
+# EXECUTION RULES
+# =========================
+
+execution:
+  rules:
+    - "Read all spec files before starting"
+    - "Follow data model strictly"
+    - "Do not hardcode values"
+    - "Keep functions small and testable"
+    - "Use clear module separation"
+    - "Do not overwrite unrelated files"
+    - "Prefer simple implementations over complex ones"
+
+  validation:
+    - "After each task, verify via CLI command"
+    - "Do not proceed if validation fails"
+
+# =========================
+# DATA MODEL
+# =========================
+
+data_model:
+  database: sqlite
+
+  tables:
+    transactions:
+      - id: integer primary key
+      - date: text
+      - amount: real
+      - category: text
+      - account: text
+      - type: text   # expense / income
+      - note: text
+
+    budgets:
+      - id: integer primary key
+      - category: text
+      - amount: real
+      - period: text   # monthly / yearly
+
+# =========================
+# PHASES
+# =========================
+
+phases:
+
+  # -------------------------
+  # PHASE 1: Scaffold
+  # -------------------------
+  - name: "Scaffold"
+    description: "Setup project structure and CLI"
+
+    tasks:
+
+      - id: T01
+        name: "Create project structure"
+        prompt: >
+          Create a Python CLI project named vibe_accounting.
+          Use src layout. Include modules:
+          cli.py, db.py, parser.py, query.py.
+          Add entrypoint command: vibe-account.
+
+      - id: T02
+        name: "Setup SQLite database"
+        prompt: >
+          Implement db.py with SQLite connection.
+          Create tables: transactions and budgets.
+          Provide functions: init_db(), insert_transaction(), query_db().
+
+  # -------------------------
+  # PHASE 2: Transaction Engine
+  # -------------------------
+  - name: "Transaction Engine"
+
+    tasks:
+
+      - id: T03
+        name: "Implement insert transaction"
+        prompt: >
+          Implement function to insert transaction into database.
+          Ensure fields: date, amount, category, account, type, note.
+
+      - id: T04
+        name: "Basic CLI command"
+        prompt: >
+          Implement CLI command:
+          vibe-account add --amount 30 --category food --type expense.
+          This should insert into database.
+
+  # -------------------------
+  # PHASE 3: LLM Parser
+  # -------------------------
+  - name: "LLM Parsing"
+
+    tasks:
+
+      - id: T05
+        name: "Natural language parser"
+        prompt: >
+          Implement parser that converts natural language into structured transaction.
+          Example:
+          "I spent 30 on lunch" ->
+          amount=30, category=food, type=expense.
+
+      - id: T06
+        name: "CLI NL input"
+        prompt: >
+          Implement command:
+          vibe-account nl "I spent 30 on lunch".
+          It should call parser and store transaction.
+
+  # -------------------------
+  # PHASE 4: Query System
+  # -------------------------
+  - name: "Query System"
+
+    tasks:
+
+      - id: T07
+        name: "Basic query"
+        prompt: >
+          Implement query function:
+          total expense this month.
+
+      - id: T08
+        name: "Natural language query"
+        prompt: >
+          Implement NL → SQL conversion.
+          Example:
+          "How much did I spend this month?"
+
+      - id: T09
+        name: "CLI query command"
+        prompt: >
+          Implement command:
+          vibe-account ask "How much did I spend this month?"
+          It should return result.
+
+  # -------------------------
+  # PHASE 5: Budget System
+  # -------------------------
+  - name: "Budget System"
+
+    tasks:
+
+      - id: T10
+        name: "Add budget table logic"
+        prompt: >
+          Implement insert and query for budgets table.
+
+      - id: T11
+        name: "Budget CLI"
+        prompt: >
+          Implement command:
+          vibe-account budget set food 500 monthly.
+
+      - id: T12
+        name: "Budget query"
+        prompt: >
+          Implement query:
+          compare actual vs budget.
+
+  # -------------------------
+  # PHASE 6: Response Layer
+  # -------------------------
+  - name: "Response Layer"
+
+    tasks:
+
+      - id: T13
+        name: "LLM response formatting"
+        prompt: >
+          Convert query result into natural language response.
+
+      - id: T14
+        name: "End-to-end flow"
+        prompt: >
+          Ensure full flow:
+          NL input → parse → store → query → NL output.
+
+# =========================
+# ACCEPTANCE TESTS
+# =========================
+
+example_tests:
+
+  - name: "Add transaction via CLI"
+    command: "accord add --amount 10 --category food --type expense"
+
+
+  - name: "Add transaction via NL"
+    command: "accord 'I spent 20 on lunch'"
+
+  - name: "Query total expense"
+    command: "accord   'How much did I spend this month?'"
+
+  - name: "Set budget"
+    command: "accord 'budget set food 500 monthly'"
+
+  - name: "Check budget"
+    command: "accord  'Did I exceed my food budget?'"
