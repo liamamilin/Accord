@@ -82,7 +82,7 @@ export default function BudgetDialog({ isOpen, onClose, onSave, initialData }: B
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-gray-300 rounded-md text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
               {categories.map((cat) => (
                 <option key={cat.value} value={cat.value}>
@@ -104,7 +104,7 @@ export default function BudgetDialog({ isOpen, onClose, onSave, initialData }: B
               placeholder="输入预算金额"
               step="0.01"
               min="0"
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-gray-300 rounded-md text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
 
@@ -116,7 +116,7 @@ export default function BudgetDialog({ isOpen, onClose, onSave, initialData }: B
             <select
               value={period}
               onChange={(e) => setPeriod(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-gray-300 rounded-md text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
               {periods.map((p) => (
                 <option key={p.value} value={p.value}>
