@@ -1,5 +1,6 @@
 import sqlite3
 from typing import List, Dict, Any, Optional
+from contextlib import contextmanager
 import os
 
 # 获取项目根目录
@@ -7,78 +8,75 @@ PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(PROJECT_DIR, 'data', 'accord.db')
 
 
+@contextmanager
 def get_db_connection():
-    """Create and return a database connection."""
+    """Create and return a database connection with context manager."""
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def init_db():
     """Initialize the database with required tables."""
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            date TEXT NOT NULL,
-            amount REAL NOT NULL,
-            category TEXT NOT NULL,
-            account TEXT,
-            type TEXT NOT NULL,
-            note TEXT
-        )
-    """)
-    
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS budgets (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            category TEXT NOT NULL,
-            amount REAL NOT NULL,
-            period TEXT NOT NULL
-        )
-    """)
-    
-    conn.commit()
-    conn.close()
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                amount REAL NOT NULL,
+                category TEXT NOT NULL,
+                account TEXT,
+                type TEXT NOT NULL,
+                note TEXT
+            )
+        """)
+        
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS budgets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                category TEXT NOT NULL,
+                amount REAL NOT NULL,
+                period TEXT NOT NULL
+            )
+        """)
 
 
 def insert_transaction(date: str, amount: float, category: str, 
                       account: Optional[str], type: str, note: Optional[str]) -> int:
     """Insert a transaction into the database and return its ID."""
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    
-    cursor.execute("""
-        INSERT INTO transactions (date, amount, category, account, type, note)
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (date, amount, category, account, type, note))
-    
-    transaction_id = cursor.lastrowid
-    conn.commit()
-    conn.close()
-    
-    return transaction_id
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            INSERT INTO transactions (date, amount, category, account, type, note)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (date, amount, category, account, type, note))
+        
+        return cursor.lastrowid
 
 
 def insert_budget(category: str, amount: float, period: str) -> int:
     """Insert a budget into the database and return its ID."""
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    
-    cursor.execute("""
-        INSERT INTO budgets (category, amount, period)
-        VALUES (?, ?, ?)
-    """, (category, amount, period))
-    
-    budget_id = cursor.lastrowid
-    conn.commit()
-    conn.close()
-    
-    return budget_id
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            INSERT INTO budgets (category, amount, period)
+            VALUES (?, ?, ?)
+        """, (category, amount, period))
+        
+        return cursor.lastrowid
 
 
 def update_budget(category: str, amount: float, period: str) -> bool:
@@ -93,20 +91,16 @@ def update_budget(category: str, amount: float, period: str) -> bool:
     Returns:
         是否更新成功
     """
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    
-    cursor.execute("""
-        UPDATE budgets
-        SET amount = ?
-        WHERE category = ? AND period = ?
-    """, (amount, category, period))
-    
-    affected = cursor.rowcount
-    conn.commit()
-    conn.close()
-    
-    return affected > 0
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            UPDATE budgets
+            SET amount = ?
+            WHERE category = ? AND period = ?
+        """, (amount, category, period))
+        
+        return cursor.rowcount > 0
 
 
 def get_budgets() -> List[Dict[str, Any]]:
@@ -148,31 +142,26 @@ def delete_budget(category: str, period: str) -> bool:
     Returns:
         是否删除成功
     """
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    
-    cursor.execute("""
-        DELETE FROM budgets
-        WHERE category = ? AND period = ?
-    """, (category, period))
-    
-    affected = cursor.rowcount
-    conn.commit()
-    conn.close()
-    
-    return affected > 0
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            DELETE FROM budgets
+            WHERE category = ? AND period = ?
+        """, (category, period))
+        
+        return cursor.rowcount > 0
 
 
 def query_db(query: str, params: tuple = ()) -> List[Dict[str, Any]]:
     """Execute a query and return results as a list of dictionaries."""
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    
-    cursor.execute(query, params)
-    results = [dict(row) for row in cursor.fetchall()]
-    
-    conn.close()
-    return results
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        cursor.execute(query, params)
+        results = [dict(row) for row in cursor.fetchall()]
+        
+        return results
 
 
 def get_transactions(date: Optional[str] = None, category: Optional[str] = None, 
@@ -218,13 +207,67 @@ def delete_transaction(transaction_id: int) -> bool:
     Returns:
         是否删除成功
     """
-    conn = get_db_connection()
-    cursor = conn.cursor()
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        cursor.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
+        
+        return cursor.rowcount > 0
+
+
+def insert_transactions_batch(transactions: List[Dict[str, Any]]) -> List[int]:
+    """
+    批量插入交易记录，支持事务
     
-    cursor.execute("DELETE FROM transactions WHERE id = ?", (transaction_id,))
-    affected = cursor.rowcount
+    Args:
+        transactions: 交易列表，每个交易是一个字典
     
-    conn.commit()
-    conn.close()
+    Returns:
+        成功插入的交易 ID 列表
     
-    return affected > 0
+    Raises:
+        Exception: 如果插入失败，所有已插入的数据会回滚
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        created_ids = []
+        
+        try:
+            for txn in transactions:
+                cursor.execute("""
+                    INSERT INTO transactions (date, amount, category, account, type, note)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                """, (txn['date'], txn['amount'], txn['category'], 
+                      txn.get('account'), txn['type'], txn.get('note')))
+                created_ids.append(cursor.lastrowid)
+            
+            return created_ids
+        except Exception:
+            # 连接管理器会自动回滚
+            raise
+
+
+def delete_transactions_batch(transaction_ids: List[int]) -> bool:
+    """
+    批量删除交易记录，支持事务
+    
+    Args:
+        transaction_ids: 交易 ID 列表
+    
+    Returns:
+        是否删除成功
+    
+    Raises:
+        Exception: 如果删除失败，所有已删除的数据会回滚
+    """
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        
+        try:
+            placeholders = ','.join('?' * len(transaction_ids))
+            cursor.execute(f"DELETE FROM transactions WHERE id IN ({placeholders})", tuple(transaction_ids))
+            
+            return cursor.rowcount > 0
+        except Exception:
+            # 连接管理器会自动回滚
+            raise

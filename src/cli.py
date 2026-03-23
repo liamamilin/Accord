@@ -29,6 +29,11 @@ def cli():
 @click.option('--date', type=str, default=None, help='交易日期（YYYY-MM-DD）')
 def add(amount, category, type, account, note, date):
     """添加交易记录"""
+    # 验证金额
+    if amount <= 0:
+        click.echo("✗ 金额必须大于 0")
+        return
+    
     if date is None:
         date = datetime.now().strftime('%Y-%m-%d')
     
@@ -55,6 +60,11 @@ def nl(text):
     
     if parsed['amount'] is None:
         click.echo("✗ 无法从输入中解析金额")
+        return
+    
+    # 验证金额
+    if parsed['amount'] <= 0:
+        click.echo("✗ 金额必须大于 0")
         return
     
     date = datetime.now().strftime('%Y-%m-%d')
@@ -99,6 +109,11 @@ def nl_batch(text):
     
     for parsed in transactions:
         if parsed['amount'] is None:
+            continue
+        
+        # 验证金额
+        if parsed['amount'] <= 0:
+            click.echo(f"✗ 跳过无效交易（金额必须大于 0）")
             continue
         
         transaction_id = insert_transaction(

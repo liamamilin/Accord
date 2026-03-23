@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 type TimeRange = 'today' | 'week' | 'month' | 'year' | 'all' | 'custom';
 type DateMode = 'period' | 'date' | 'month';
@@ -24,6 +24,16 @@ export default function DateRangePicker({ value, onChange }: DateRangePickerProp
   const [startDate, setStartDate] = useState<string>(value.startDate || new Date().toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState<string>(value.endDate || new Date().toISOString().split('T')[0]);
   const [month, setMonth] = useState<string>(value.month || new Date().toISOString().slice(0, 7));
+
+  // 同步 value prop 到本地状态
+  useEffect(() => {
+    setMode(value.mode || 'period');
+    setPeriod(value.period || 'month');
+    setDate(value.date || new Date().toISOString().split('T')[0]);
+    setStartDate(value.startDate || new Date().toISOString().split('T')[0]);
+    setEndDate(value.endDate || new Date().toISOString().split('T')[0]);
+    setMonth(value.month || new Date().toISOString().slice(0, 7));
+  }, [value]);
 
   const handleModeChange = (newMode: DateMode) => {
     setMode(newMode);

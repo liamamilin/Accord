@@ -1,17 +1,31 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { BudgetStatus } from '@/types';
 
 interface BudgetDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (budget: any) => void;
+  initialData?: BudgetStatus | null;
 }
 
-export default function BudgetDialog({ isOpen, onClose, onSave }: BudgetDialogProps) {
+export default function BudgetDialog({ isOpen, onClose, onSave, initialData }: BudgetDialogProps) {
   const [category, setCategory] = useState('food');
   const [amount, setAmount] = useState('');
   const [period, setPeriod] = useState('monthly');
+
+  useEffect(() => {
+    if (initialData) {
+      setCategory(initialData.category);
+      setAmount(initialData.budget_amount.toString());
+      setPeriod(initialData.period);
+    } else {
+      setCategory('food');
+      setAmount('');
+      setPeriod('monthly');
+    }
+  }, [initialData, isOpen]);
 
   const categories = [
     { value: 'food', label: '食物' },
@@ -46,10 +60,18 @@ export default function BudgetDialog({ isOpen, onClose, onSave }: BudgetDialogPr
     onClose();
   };
 
+  const handleClose = () => {
+    // 重置表单
+    setAmount('');
+    onClose();
+  };
+
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
-        <h2 className="text-2xl font-bold text-gray-800 mb-6">设置预算</h2>
+        <h2 className="text-2xl font-bold text-gray-800 mb-6">
+          {initialData ? '编辑预算' : '设置预算'}
+        </h2>
         
         <form onSubmit={handleSubmit}>
           {/* 类别选择 */}
@@ -108,7 +130,7 @@ export default function BudgetDialog({ isOpen, onClose, onSave }: BudgetDialogPr
           <div className="flex gap-3">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 transition-colors"
             >
               取消

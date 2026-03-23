@@ -4,9 +4,11 @@ import { BudgetStatus } from '@/types';
 
 interface BudgetCardProps {
   budget: BudgetStatus;
+  onEdit?: (budget: BudgetStatus) => void;
+  onDelete?: (category: string, period: string) => void;
 }
 
-export default function BudgetCard({ budget }: BudgetCardProps) {
+export default function BudgetCard({ budget, onEdit, onDelete }: BudgetCardProps) {
   const categoryNames: Record<string, string> = {
     food: '食物',
     transport: '交通',
@@ -31,6 +33,16 @@ export default function BudgetCard({ budget }: BudgetCardProps) {
   };
 
   const isOverBudget = budget.remaining_amount < 0;
+
+  const handleEdit = () => {
+    onEdit?.(budget);
+  };
+
+  const handleDelete = () => {
+    if (window.confirm(`确定要删除${chineseCategory}的${budget.period === 'monthly' ? '月度' : '年度'}预算吗？`)) {
+      onDelete?.(budget.category, budget.period);
+    }
+  };
 
   return (
     <div className="bg-white rounded-lg shadow-md p-6 border border-gray-200">
@@ -70,10 +82,16 @@ export default function BudgetCard({ budget }: BudgetCardProps) {
 
       {/* 操作按钮 */}
       <div className="flex gap-2">
-        <button className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors text-sm">
+        <button 
+          onClick={handleEdit}
+          className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors text-sm"
+        >
           编辑
         </button>
-        <button className="px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition-colors text-sm">
+        <button 
+          onClick={handleDelete}
+          className="px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition-colors text-sm"
+        >
           删除
         </button>
       </div>

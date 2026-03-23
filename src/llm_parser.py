@@ -457,11 +457,21 @@ budgets 表:
 
 # 全局实例
 _llm_parser = None
+_llm_lock = None
+
+
+def _get_llm_lock():
+    """获取线程锁（懒加载）"""
+    global _llm_lock
+    if _llm_lock is None:
+        import threading
+        _llm_lock = threading.Lock()
+    return _llm_lock
 
 
 def get_llm_parser() -> Optional[OllamaParser]:
     """
-    获取 LLM 解析器实例（单例模式）
+    获取 LLM 解析器实例（线程安全单例模式）
     
     Returns:
         OllamaParser 实例，如果初始化失败返回 None
@@ -469,10 +479,14 @@ def get_llm_parser() -> Optional[OllamaParser]:
     global _llm_parser
     
     if _llm_parser is None:
-        try:
-            _llm_parser = OllamaParser()
-        except Exception as e:
-            print(f"⚠️  无法初始化 LLM 解析器: {e}")
-            return None
+        lock = _get_llm_lock()
+        with lock:
+            # 双重检查锁定模式
+            if _llm_parser is None:
+                try:
+                    _llm_parser = OllamaParser()
+                except Exception as e:
+                    print(f"⚠️  无法初始化 LLM 解析器: {e}")
+                    return None
     
     return _llm_parser

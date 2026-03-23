@@ -11,6 +11,7 @@ export default function BudgetsPage() {
   const [budgets, setBudgets] = useState<BudgetStatus[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<BudgetStatus | null>(null);
 
   useEffect(() => {
     fetchBudgets();
@@ -30,11 +31,38 @@ export default function BudgetsPage() {
 
   const handleSaveBudget = async (budget: any) => {
     try {
-      await budgetsApi.create(budget);
+      if (editingBudget) {
+        // 更新预算
+        await budgetsApi.update(editingBudget.category, editingBudget.period, { amount: budget.amount });
+      } else {
+        // 创建预算
+        await budgetsApi.create(budget);
+      }
+      fetchBudgets();
+      setIsDialogOpen(false);
+      setEditingBudget(null);
+    } catch (error) {
+      console.error('保存预算失败:', error);
+    }
+  };
+
+  const handleEditBudget = (budget: BudgetStatus) => {
+    setEditingBudget(budget);
+    setIsDialogOpen(true);
+  };
+
+  const handleDeleteBudget = async (category: string, period: string) => {
+    try {
+      await budgetsApi.delete(category, period);
       fetchBudgets();
     } catch (error) {
-      console.error('创建预算失败:', error);
+      console.error('删除预算失败:', error);
     }
+  };
+
+  const handleCloseDialog = () => {
+    setIsDialogOpen(false);
+    setEditingBudget(null);
   };
 
   return (
@@ -79,7 +107,12 @@ export default function BudgetsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {budgets.map((budget) => (
-              <BudgetCard key={`${budget.category}-${budget.period}`} budget={budget} />
+              <BudgetCard 
+                key={`${budget.category}-${budget.period}`} 
+                budget={budget}
+                onEdit={handleEditBudget}
+                onDelete={handleDeleteBudget}
+              />
             ))}
           </div>
         )}
@@ -88,8 +121,9 @@ export default function BudgetsPage() {
       {/* 预算设置对话框 */}
       <BudgetDialog
         isOpen={isDialogOpen}
-        onClose={() => setIsDialogOpen(false)}
+        onClose={handleCloseDialog}
         onSave={handleSaveBudget}
+        initialData={editingBudget}
       />
     </div>
   );

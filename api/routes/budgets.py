@@ -49,34 +49,38 @@ async def get_budget_status(
         budgets = get_budgets()
         now = datetime.now()
         
+        # 一次性获取所有类别的已用金额（避免 N+1 查询）
+        if period == 'monthly':
+            month_str = now.strftime('%Y-%m')
+            all_spending = query_db(
+                """SELECT category, SUM(amount) as total 
+                   FROM transactions 
+                   WHERE type = 'expense' 
+                   AND strftime('%Y-%m', date) = ?
+                   GROUP BY category""",
+                (month_str,)
+            )
+        else:
+            year_str = now.strftime('%Y')
+            all_spending = query_db(
+                """SELECT category, SUM(amount) as total 
+                   FROM transactions 
+                   WHERE type = 'expense' 
+                   AND strftime('%Y', date) = ?
+                   GROUP BY category""",
+                (year_str,)
+            )
+        
+        # 构建类别到已用金额的映射
+        spending_map = {row['category']: row['total'] for row in all_spending} if all_spending else {}
+        
         statuses = []
         for budget in budgets:
             if budget['period'] != period:
                 continue
             
-            # 计算本月的已用金额
-            if period == 'monthly':
-                month_str = now.strftime('%Y-%m')
-                used_result = query_db(
-                    """SELECT SUM(amount) as total 
-                       FROM transactions 
-                       WHERE type = 'expense' 
-                       AND category = ?
-                       AND strftime('%Y-%m', date) = ?""",
-                    (budget['category'], month_str)
-                )
-            else:
-                year_str = now.strftime('%Y')
-                used_result = query_db(
-                    """SELECT SUM(amount) as total 
-                       FROM transactions 
-                       WHERE type = 'expense' 
-                       AND category = ?
-                       AND strftime('%Y', date) = ?""",
-                    (budget['category'], year_str)
-                )
-            
-            used_amount = used_result[0]['total'] if used_result and used_result[0]['total'] else 0.0
+            # 从映射中获取已用金额
+            used_amount = spending_map.get(budget['category'], 0.0)
             remaining_amount = budget['amount'] - used_amount
             percentage = (used_amount / budget['amount']) * 100 if budget['amount'] > 0 else 0
             

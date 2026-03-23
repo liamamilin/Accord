@@ -8,8 +8,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
 from db import (
     insert_transaction, 
+    insert_transactions_batch,
     get_transactions, 
     delete_transaction,
+    delete_transactions_batch,
     query_db
 )
 from models import (
@@ -63,19 +65,23 @@ async def create_transaction(transaction: TransactionCreate):
 
 @router.post("/batch", response_model=ApiResponse)
 async def create_transactions_batch(batch: BatchTransactionCreate):
-    """批量添加交易"""
+    """批量添加交易（支持事务）"""
     try:
-        created_ids = []
-        for transaction in batch.transactions:
-            transaction_id = insert_transaction(
-                date=transaction.date,
-                amount=transaction.amount,
-                category=transaction.category,
-                account=transaction.account,
-                type=transaction.type,
-                note=transaction.note
-            )
-            created_ids.append(transaction_id)
+        # 转换为字典列表
+        transactions_data = [
+            {
+                'date': t.date,
+                'amount': t.amount,
+                'category': t.category,
+                'account': t.account,
+                'type': t.type,
+                'note': t.note
+            }
+            for t in batch.transactions
+        ]
+        
+        # 使用事务批量插入
+        created_ids = insert_transactions_batch(transactions_data)
         
         return ApiResponse(
             success=True,
@@ -83,7 +89,7 @@ async def create_transactions_batch(batch: BatchTransactionCreate):
             data={"ids": created_ids}
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"批量添加交易失败: {str(e)}")
 
 
 @router.delete("/{transaction_id}", response_model=ApiResponse)
