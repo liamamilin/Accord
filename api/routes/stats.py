@@ -13,46 +13,62 @@ from models import SummaryStats, CategoryStats, ApiResponse
 router = APIRouter()
 
 
-def get_date_filter(period: str) -> tuple[str, dict]:
+def get_date_filter(period: Optional[str] = None, start_date: Optional[str] = None, end_date: Optional[str] = None) -> tuple[str, tuple]:
     """获取日期过滤条件
     
     Args:
         period: 时间周期 (today/week/month/year/all)
+        start_date: 自定义开始日期 (YYYY-MM-DD)
+        end_date: 自定义结束日期 (YYYY-MM-DD)
     
     Returns:
-        (SQL 过滤条件, 参数字典)
+        (SQL 过滤条件, 参数元组)
     """
-    now = datetime.now()
-    
-    if period == "today":
-        date_filter = "date = ?"
-        params = (now.strftime('%Y-%m-%d'),)
-    elif period == "week":
-        # 本周（从周一算起）
-        days_since_monday = now.weekday()
-        monday = now - timedelta(days=days_since_monday)
+    # 如果提供了自定义日期范围，优先使用
+    if start_date and end_date:
+        date_filter = "date >= ? AND date <= ?"
+        params = (start_date, end_date)
+    elif start_date:
         date_filter = "date >= ?"
-        params = (monday.strftime('%Y-%m-%d'),)
-    elif period == "month":
-        date_filter = "strftime('%Y-%m', date) = ?"
-        params = (now.strftime('%Y-%m'),)
-    elif period == "year":
-        date_filter = "strftime('%Y', date) = ?"
-        params = (now.strftime('%Y'),)
-    else:  # all
-        date_filter = "1=1"
-        params = ()
+        params = (start_date,)
+    elif end_date:
+        date_filter = "date <= ?"
+        params = (end_date,)
+    else:
+        # 使用预设的 period
+        now = datetime.now()
+        
+        if period == "today":
+            date_filter = "date = ?"
+            params = (now.strftime('%Y-%m-%d'),)
+        elif period == "week":
+            # 本周（从周一算起）
+            days_since_monday = now.weekday()
+            monday = now - timedelta(days=days_since_monday)
+            date_filter = "date >= ?"
+            params = (monday.strftime('%Y-%m-%d'),)
+        elif period == "month":
+            date_filter = "strftime('%Y-%m', date) = ?"
+            params = (now.strftime('%Y-%m'),)
+        elif period == "year":
+            date_filter = "strftime('%Y', date) = ?"
+            params = (now.strftime('%Y'),)
+        else:  # all
+            date_filter = "1=1"
+            params = ()
     
     return date_filter, params
 
 
 @router.get("/summary", response_model=SummaryStats)
 async def get_summary(
-    period: str = Query("month", description="时间周期: today/week/month/year/all")
+    period: str = Query("month", description="时间周期: today/week/month/year/all"),
+    start_date: Optional[str] = Query(None, description="开始日期 (YYYY-MM-DD)"),
+    end_date: Optional[str] = Query(None, description="结束日期 (YYYY-MM-DD)")
 ):
     """获取概览统计"""
     try:
-        date_filter, params = get_date_filter(period)
+        date_filter, params = get_date_filter(period, start_date, end_date)
         
         # 总支出
         expense_result = query_db(
@@ -88,11 +104,13 @@ async def get_summary(
 @router.get("/by-category", response_model=list[CategoryStats])
 async def get_stats_by_category(
     period: str = Query("month", description="时间周期: today/week/month/year/all"),
-    transaction_type: str = Query("expense", description="交易类型: expense/income")
+    transaction_type: str = Query("expense", description="交易类型: expense/income"),
+    start_date: Optional[str] = Query(None, description="开始日期 (YYYY-MM-DD)"),
+    end_date: Optional[str] = Query(None, description="结束日期 (YYYY-MM-DD)")
 ):
     """按类别统计"""
     try:
-        date_filter, params = get_date_filter(period)
+        date_filter, params = get_date_filter(period, start_date, end_date)
         
         # 按类别统计
         results = query_db(

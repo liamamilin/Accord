@@ -5,7 +5,9 @@ import { useEffect, useState } from 'react';
 import { budgetsApi, statsApi, transactionsApi } from '@/lib/api';
 import { BudgetStatus, SummaryStats, CategoryStats } from '@/types';
 import TransactionDialog from '@/components/TransactionDialog';
+import DateRangePicker from '@/components/DateRangePicker';
 
+type DateMode = 'period' | 'date' | 'month';
 type TimeRange = 'today' | 'week' | 'month' | 'year' | 'all';
 
 export default function HomePage() {
@@ -15,19 +17,60 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isTransactionDialogOpen, setIsTransactionDialogOpen] = useState(false);
   const [isStatsDialogOpen, setIsStatsDialogOpen] = useState(false);
-  const [timeRange, setTimeRange] = useState<TimeRange>('month');
+  const [dateRange, setDateRange] = useState<{
+    mode: DateMode;
+    period?: TimeRange;
+    date?: string;
+    startDate?: string;
+    endDate?: string;
+    month?: string;
+  }>({
+    mode: 'period',
+    period: 'month',
+  });
+  const [timeRangeLabel, setTimeRangeLabel] = useState<string>('本月');
 
   useEffect(() => {
     fetchData();
-  }, [timeRange]);
+  }, [dateRange]);
 
   const fetchData = async () => {
     try {
       setIsLoading(true);
+      
+      // 根据不同的模式构建 API 参数
+      let params: any = {};
+      let newLabel = '';
+
+      if (dateRange.mode === 'period') {
+        params.period = dateRange.period;
+        const labels: Record<TimeRange, string> = {
+          today: '今天',
+          week: '本周',
+          month: '本月',
+          year: '今年',
+          all: '全部',
+        };
+        newLabel = labels[dateRange.period as TimeRange] || '';
+      } else if (dateRange.mode === 'date') {
+        params.start_date = dateRange.startDate;
+        params.end_date = dateRange.endDate;
+        newLabel = `${dateRange.startDate} 至 ${dateRange.endDate}`;
+      } else if (dateRange.mode === 'month') {
+        params.start_date = `${dateRange.month}-01`;
+        // 获取该月的最后一天
+        const [year, month] = dateRange.month!.split('-');
+        const lastDay = new Date(parseInt(year), parseInt(month), 0).getDate();
+        params.end_date = `${dateRange.month}-${lastDay}`;
+        newLabel = `${dateRange.month}月`;
+      }
+
+      setTimeRangeLabel(newLabel);
+
       const [statsData, budgetsData, categoryStatsData] = await Promise.all([
-        statsApi.summary(timeRange),
+        statsApi.summary(params),
         budgetsApi.getStatus('monthly'),
-        statsApi.byCategory(timeRange),
+        statsApi.byCategory(params),
       ]);
       setStats(statsData);
       setBudgets(budgetsData);
@@ -60,14 +103,6 @@ export default function HomePage() {
     other: '其他',
   };
 
-  const timeRangeLabels: Record<TimeRange, string> = {
-    today: '今天',
-    week: '本周',
-    month: '本月',
-    year: '今年',
-    all: '全部',
-  };
-
   const totalBudget = budgets.reduce((sum, b) => sum + b.budget_amount, 0);
   const totalUsed = budgets.reduce((sum, b) => sum + b.used_amount, 0);
   const totalRemaining = totalBudget - totalUsed;
@@ -95,24 +130,10 @@ export default function HomePage() {
       {/* 主要内容 */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* 时间范围选择器 */}
-        <div className="bg-white rounded-lg shadow-md p-4 border border-gray-200 mb-6">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-gray-700">时间范围：</span>
-            {(['today', 'week', 'month', 'year', 'all'] as TimeRange[]).map((range) => (
-              <button
-                key={range}
-                onClick={() => setTimeRange(range)}
-                className={`px-4 py-2 rounded-md transition-colors text-sm ${
-                  timeRange === range
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                {timeRangeLabels[range]}
-              </button>
-            ))}
-          </div>
-        </div>
+        <DateRangePicker
+          value={dateRange}
+          onChange={setDateRange}
+        />
 
         {isLoading ? (
           <div className="text-center py-12">
@@ -235,7 +256,7 @@ export default function HomePage() {
             {/* 按类别统计 */}
             <div className="bg-white rounded-lg shadow-md p-6 border border-gray-200 mb-8">
               <h2 className="text-xl font-bold text-gray-800 mb-4">
-                📊 按类别统计（{timeRangeLabels[timeRange]}）
+                📊 按类别统计（{timeRangeLabel}）
               </h2>
               {categoryStats.length > 0 ? (
                 <div className="space-y-2">
@@ -310,7 +331,7 @@ export default function HomePage() {
 
             {/* 时间范围显示 */}
             <div className="mb-6">
-              <p className="text-sm text-gray-500">当前选择的时间范围：<span className="font-bold text-blue-600">{timeRangeLabels[timeRange]}</span></p>
+              <p className="text-sm text-gray-500">当前选择的时间范围：<span className="font-bold text-blue-600">{timeRangeLabel}</span></p>
             </div>
 
             {/* 概览统计 */}
@@ -338,7 +359,7 @@ export default function HomePage() {
             {/* 按类别统计 */}
             <div className="mb-6">
               <h3 className="text-lg font-semibold text-gray-800 mb-3">
-                按类别统计（{timeRangeLabels[timeRange]}）
+                按类别统计（{timeRangeLabel}）
               </h3>
               {categoryStats.length > 0 ? (
                 <div className="space-y-2">
