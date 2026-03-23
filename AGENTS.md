@@ -91,7 +91,8 @@ Accord/
 │   ├── components/               # React 组件
 │   │   ├── BudgetCard.tsx        # 预算卡片组件
 │   │   ├── BudgetDialog.tsx      # 预算对话框组件
-│   │   └── TransactionDialog.tsx # 交易对话框组件
+│   │   ├── TransactionDialog.tsx # 交易对话框组件
+│   │   └── DateRangePicker.tsx   # 日期范围选择组件
 │   ├── types/                    # TypeScript 类型定义
 │   │   └── index.ts
 │   ├── lib/                      # 工具函数和 API 客户端
@@ -154,7 +155,7 @@ Accord/
 
 ## 开发阶段
 
-项目已完成所有 8 个主要阶段，从 CLI 工具演进为全栈应用：
+项目已完成所有 9 个主要阶段，从 CLI 工具演进为全栈应用：
 
 ### ✅ Phase 1: 搭建脚手架（Scaffold）
 - ✅ 创建项目结构（src 布局）
@@ -217,6 +218,12 @@ Accord/
 - ✅ 实现预算管理对话框
 - ✅ 集成 Tailwind CSS 样式
 - ✅ 配置 API 代理和调用
+- ✅ 实现自定义日期范围选择功能
+  * 支持预设范围（今天、本周、本月、今年、全部）
+  * 支持自定义日期范围（开始日期和结束日期）
+  * 支持按月选择（选择特定月份）
+  * 更新 API 接口支持日期范围参数
+  * 集成日期选择器到仪表盘页面
 
 ## 开发规范
 
@@ -571,11 +578,13 @@ curl -X POST "http://localhost:8000/api/query" \
 
 #### 获取概览统计
 ```bash
-GET /api/stats/summary?range=month
+GET /api/stats/summary
 ```
 
 查询参数：
-- `range`：时间范围（today/week/month/year/all）
+- `period`：时间周期（today/week/month/year/all）
+- `start_date`：自定义开始日期（YYYY-MM-DD）
+- `end_date`：自定义结束日期（YYYY-MM-DD）
 
 返回：
 ```json
@@ -587,13 +596,31 @@ GET /api/stats/summary?range=month
 }
 ```
 
+示例：
+```bash
+# 使用预设周期
+curl "http://localhost:8000/api/stats/summary?period=month"
+
+# 使用自定义日期范围
+curl "http://localhost:8000/api/stats/summary?start_date=2026-03-01&end_date=2026-03-15"
+
+# 仅指定开始日期
+curl "http://localhost:8000/api/stats/summary?start_date=2026-03-10"
+
+# 仅指定结束日期
+curl "http://localhost:8000/api/stats/summary?end_date=2026-03-15"
+```
+
 #### 按类别统计
 ```bash
-GET /api/stats/by-category?range=month
+GET /api/stats/by-category
 ```
 
 查询参数：
-- `range`：时间范围（today/week/month/year/all）
+- `period`：时间周期（today/week/month/year/all）
+- `transaction_type`：交易类型（expense/income）
+- `start_date`：自定义开始日期（YYYY-MM-DD）
+- `end_date`：自定义结束日期（YYYY-MM-DD）
 
 返回：
 ```json
@@ -607,13 +634,23 @@ GET /api/stats/by-category?range=month
 ]
 ```
 
+示例：
+```bash
+# 按类别统计（本月支出）
+curl "http://localhost:8000/api/stats/by-category?period=month&transaction_type=expense"
+
+# 按类别统计（自定义日期范围）
+curl "http://localhost:8000/api/stats/by-category?start_date=2026-03-01&end_date=2026-03-15&transaction_type=expense"
+```
+
 #### 获取趋势数据
 ```bash
-GET /api/stats/trends?range=month
+GET /api/stats/trends
 ```
 
 查询参数：
-- `range`：时间范围（today/week/month/year/all）
+- `period`：时间周期（today/week/month/year/all）
+- `days`：天数（默认 30）
 
 返回按日期/周/月分组的统计数据。
 
@@ -627,7 +664,10 @@ GET /api/stats/trends?range=month
 
 #### 1. 仪表盘（首页）
 - **统计卡片**：显示总支出、总收入、净收入、交易笔数
-- **时间范围选择**：可选择今天、本周、本月、今年、全部
+- **时间范围选择**：支持三种选择模式：
+  * **预设范围**：今天、本周、本月、今年、全部
+  * **自定义日期**：选择开始日期和结束日期
+  * **按月选择**：选择特定月份
 - **预算概览**：显示总预算使用情况和进度条
 - **各类别预算详情**：显示每个类别的预算使用情况
 - **按类别统计**：显示各类别的支出金额和占比
@@ -925,6 +965,14 @@ Pydantic 数据模型：
 交易对话框组件：
 - 交易添加表单
 - 日期选择
+
+#### web/components/DateRangePicker.tsx
+日期范围选择组件：
+- **预设范围模式**：今天、本周、本月、今年、全部
+- **自定义日期模式**：选择开始日期和结束日期
+- **按月选择模式**：选择特定月份
+- 自动将月份选择转换为日期范围
+- 动态更新时间范围标签
 - 金额输入
 - 类别选择
 - 类型选择
@@ -1037,3 +1085,14 @@ API 客户端：
 - 集成 Tailwind CSS 样式
 - 实现 TypeScript 类型安全
 - 添加状态管理（Zustand）
+
+### v2.1 - 自定义日期范围功能
+- 新增 DateRangePicker 组件
+- 支持三种时间选择模式：
+  * 预设范围（今天、本周、本月、今年、全部）
+  * 自定义日期范围（开始日期和结束日期）
+  * 按月选择（选择特定月份）
+- 更新 API 接口支持 start_date 和 end_date 参数
+- 集成日期选择器到仪表盘页面
+- 添加日期范围测试脚本
+- 更新项目文档
